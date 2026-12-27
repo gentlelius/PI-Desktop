@@ -13,23 +13,27 @@ const sidebarStyles = await Promise.all([
   readFile(new URL("../src/styles/sessions.css", import.meta.url), "utf8"),
 ]).then((styles) => styles.join("\n"));
 
-test("formats session activity through seven calendar days and uses a date after that", () => {
-  const now = new Date(2026, 9, 16, 12);
-  const atLocalDay = (daysAgo) =>
-    new Date(2026, 9, 16 - daysAgo, 8).toISOString();
-
-  assert.equal(
-    formatSessionLastReplyDate(atLocalDay(0), now, "zh-CN"),
-    "0天前",
-  );
-  assert.equal(
-    formatSessionLastReplyDate(atLocalDay(7), now, "zh-CN"),
-    "7天前",
-  );
-  assert.equal(
-    formatSessionLastReplyDate(atLocalDay(8), now, "en"),
-    "Oct 8",
-  );
+test("formats elapsed session activity without zero-day labels, including across midnight", () => {
+  const now = new Date(2026, 9, 16, 0, 20);
+  const ago = (ms) => new Date(now.getTime() - ms).toISOString();
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  const label = (ms, locale = "zh-CN") =>
+    formatSessionLastReplyDate(ago(ms), now, locale, locale === "zh-CN" ? "刚刚" : "Just now");
+  assert.equal(label(0), "刚刚");
+  assert.equal(label(59_999), "刚刚");
+  assert.equal(label(minute), "1分钟前");
+  assert.equal(label(59 * minute + 59_999), "59分钟前");
+  assert.equal(label(hour), "1小时前");
+  assert.equal(label(23 * hour + 59 * minute), "23小时前");
+  assert.equal(label(day), "1天前");
+  assert.equal(label(7 * day), "7天前");
+  assert.equal(label(8 * day, "en"), "Oct 8");
+  assert.equal(label(0, "en"), "Just now");
+  assert.equal(label(2 * minute, "en"), "2 minutes ago");
+  assert.equal(label(-30_000), "刚刚");
+  assert.equal(label(-2 * day, "en"), "Oct 18");
 });
 
 test("invalid timestamps do not render a misleading date", () => {

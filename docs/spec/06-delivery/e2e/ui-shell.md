@@ -3773,7 +3773,7 @@ PowerShell-launched fixture; activation must not restore the native outline.
   project title and an unselected conversation, then hover the selected row.
   Check that a project session date is visible at rest and replaced by its
   action in the same trailing slot on hover and focus; verify no divider appears
-  before the date, dates through seven calendar days are relative, and older
+  before the date, ages through seven elapsed days use just now, minutes, hours, or days, and older
   dates show month and day without a year. Exercise the window-blur handler,
   drop-target styling, project action hover and keyboard Tab/Shift+Tab focus. Fold and
   reopen its group. Select pinned and
@@ -3791,8 +3791,8 @@ PowerShell-launched fixture; activation must not restore the native outline.
   replaces sidebar navigation, and returning restores conversation and workspace
   context without a second selected row. Project session rows show dates at rest
   in the same trailing slot used for session actions, with no divider. Hover and
-  focus replace the date with the action in that slot. Dates through seven
-  calendar days are relative and older dates show month and day without a year.
+  focus replace the date with the action in that slot. Ages through seven elapsed
+  days use just now, minutes, hours, or days; older dates show month and day without a year.
   Loading more sessions
   reveals all twelve; folding and reopening restores the initial ten and the
   two-session remainder control. Rendered component tests additionally cover no
@@ -4029,3 +4029,13 @@ PowerShell-launched fixture; activation must not restore the native outline.
   `apps/desktop/test/app-store-sidebar.test.mjs` and
   `apps/desktop/test/project-create-dialog.test.mjs`; full UI scenario remains
   Draft and is run only when explicitly requested in a capable environment.
+
+
+## E2E-UI-sidebar-session-relative-time
+
+- **Preconditions**: Session time is enabled; project sessions have replies 20 seconds, 3 minutes, 4 hours, and 2 days ago.
+- **Steps**: Render those sessions in Chinese and English. Advance the clock by one minute without changing the reply timestamps.
+- **Expected**: Each row displays the localized relative age rather than zero days. The labels update with the clock and fit in the trailing slot while leaving the titles visible.
+- **Entry**: `pnpm test:e2e:sidebar-session-time` (real Electron renderer with synthetic session rows).
+- **Specs linked**: `04-ux/08-component-spec.md`, `04-ux/09-interaction-patterns.md`.
+- **Acceptance**: C (session organization).

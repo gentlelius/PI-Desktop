@@ -306,8 +306,8 @@ may be retained while exactly one workspace supplies the visible shell context.
 - Each project group shows the ten most-recent rows in the active sort order
   by default; the remaining sessions fold behind a **Load N more…** control.
   Loading more does not otherwise reorder the list. When Session time is enabled, each project
-  session row shows its title and localized last-reply age through seven
-  calendar days, then a month/day date; hover or keyboard focus replaces the
+  session row shows its title and localized last-reply age through seven elapsed
+  days (just now, minutes, hours, or days), then a month/day date; hover or keyboard focus replaces the
   date with the session actions. Expanded state is per-group, for the current
   session only, and not persisted.
 - Presentation changes are saved best-effort. Storage failure must not block
@@ -1990,9 +1990,9 @@ Project drag/drop follows these patterns:
   row or header underneath it as well.
 - When Session time is enabled, project session dates and the overflow action
   share one trailing slot: the date is visible at rest, then yields that slot
-  to the action on hover or keyboard focus. Dates through seven calendar days
-  use a relative day label; older dates use the localized month and day without
-  a year. On devices without hover, the action stays available in that slot.
+  to the action on hover or keyboard focus. Ages below one minute use the localized just-now label, then whole elapsed
+  minutes, hours, and days through seven days. Older dates use the localized month
+  and day without a year. The clock refreshes once a minute and on window focus. On devices without hover, the action stays available in that slot.
 - The hover card's own navigation controls are the only interactive surfaces
   inside the card; the row keeps receiving pointer events everywhere else on
   it.

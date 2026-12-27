@@ -2117,7 +2117,19 @@ export function Sidebar({
       openSessionRowMenu(id, event.currentTarget);
     },
   };
-  const today = new Date().setHours(0, 0, 0, 0);
+  const [sessionTimeNow, setSessionTimeNow] = useState(() => Date.now());
+  const showSessionTime = settings?.sidebarSessionTime === true;
+  useEffect(() => {
+    if (!showSessionTime) return;
+    const refresh = () => setSessionTimeNow(Date.now());
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [showSessionTime]);
   const renderSessionRow = (session: SessionSummary, options: RowOptions, { attention, hasRunningWorker }: CollaborationRowParts = {}) => {
     const { id, worktree } = session;
     const meta = sessionMeta[id];
@@ -2153,7 +2165,7 @@ export function Sidebar({
         menuOpen={sessionMenu === id}
         hovered={sessionHoverCard?.session.id === id}
         updatedAt={options.showLastReplyDate ? session.updatedAt : undefined}
-        today={options.showLastReplyDate ? today : undefined}
+        today={options.showLastReplyDate ? sessionTimeNow : undefined}
         creator={hasRunningWorker !== undefined}
         status={sidebarSessionStatus({
           running: running || Boolean(hasRunningWorker),

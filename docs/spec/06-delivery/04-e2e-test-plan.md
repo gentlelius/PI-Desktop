@@ -278,6 +278,7 @@ are partially automated; each distinguishes desktop checks from the automated su
 | A / C — Unicode stdio framing | E2E-RPC-unicode-separators |
 | C / G / Quality — Plugins navigation | E2E-NAV-plugins-button-goes-back |
 | C / D / Quality — Sidebar row states | E2E-LAYOUT-sidebar-row-states |
+| C / Quality — Session rows show relative minutes and hours | [E2E-UI-sidebar-session-relative-time](e2e/ui-shell.md#e2e-ui-sidebar-session-relative-time) |
 | C / D / Quality — Sidebar lists at high zoom | E2E-LAYOUT-sidebar-height |
 | C / D / Quality — Reversible idle-session archiving | E2E-SESSION-auto-archive |
 | E / Quality — Browser screenshot timeout recovery | E2E-BROWSER-capture-resize |

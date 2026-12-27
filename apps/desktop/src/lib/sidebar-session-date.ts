@@ -1,10 +1,13 @@
-const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
 
-/** Format the session's most recent update as a relative day or a calendar date. */
+/** Format the session's most recent update as an elapsed age or a calendar date. */
 export function formatSessionLastReplyDate(
   value: string | undefined,
   now = new Date(),
   locale?: string,
+  justNow = "Just now",
 ): string {
   if (!value) return "";
 
@@ -12,15 +15,19 @@ export function formatSessionLastReplyDate(
   if (!Number.isFinite(timestamp)) return "";
 
   const date = new Date(timestamp);
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const replyDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const daysAgo = Math.round((today - replyDay) / DAY_MS);
+  const elapsed = now.getTime() - timestamp;
 
   try {
-    if (daysAgo >= 0 && daysAgo <= 7) {
-      return new Intl.RelativeTimeFormat(locale || undefined, {
+    // The sidebar's minute clock can precede an update received within that
+    // minute. Treat that small negative age as recent rather than as a date.
+    if (elapsed >= -MINUTE_MS && elapsed < MINUTE_MS) return justNow;
+    if (elapsed >= MINUTE_MS && elapsed < 8 * DAY_MS) {
+      const formatter = new Intl.RelativeTimeFormat(locale || undefined, {
         numeric: "always",
-      }).format(-daysAgo, "day");
+      });
+      if (elapsed < HOUR_MS) return formatter.format(-Math.floor(elapsed / MINUTE_MS), "minute");
+      if (elapsed < DAY_MS) return formatter.format(-Math.floor(elapsed / HOUR_MS), "hour");
+      return formatter.format(-Math.floor(elapsed / DAY_MS), "day");
     }
 
     return new Intl.DateTimeFormat(locale || undefined, {
