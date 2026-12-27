@@ -3839,8 +3839,8 @@ reasoning-level control.
   and hold the latest next-turn choice. A manual-only checkpoint becomes idle
   on its matching `compaction_end`.
 - Auto-grow: textarea measures wrapped visual lines, starts at one visible
-  line, expands through seven lines, then scrolls internally; deleting content
-  shrinks it back to one line
+  line, expands through seven lines, then scrolls internally with native
+  scrolling and caret visibility; deleting content shrinks it back to one line
 - Resize writes are idempotent (D264): an unchanged height performs no DOM
   write, so `--composer-dock-height` is not republished and the document's
   style is not invalidated while typing inside one row. The `height: auto`

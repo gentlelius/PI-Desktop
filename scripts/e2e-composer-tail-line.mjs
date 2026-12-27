@@ -114,6 +114,54 @@ app.whenReady().then(async () => {
       return (await state()).caret;
     };
 
+    // The production composer caps its height at seven lines. Exercise the
+    // browser's actual keyboard and wheel scroll paths instead of changing
+    // scrollTop from the fixture.
+    const checkOverflow = async () => {
+      const viewport = async () => {
+        await frames();
+        return js("(() => { const editor = document.querySelector('.composer-input'); const bounds = editor.getBoundingClientRect(); const caret = getSelection().getRangeAt(0).getBoundingClientRect(); return { top: bounds.top, bottom: bounds.bottom, caretTop: caret.top, caretBottom: caret.bottom, clientHeight: editor.clientHeight, scrollHeight: editor.scrollHeight, scrollTop: editor.scrollTop, overflowY: getComputedStyle(editor).overflowY, x: bounds.left + 60, y: bounds.top + 40 }; })()");
+      };
+      const visible = geometry => geometry.caretTop >= geometry.top - 1 &&
+        geometry.caretBottom <= geometry.bottom + 1;
+      const wheel = async (deltaY, geometry) => {
+        await input("dispatchMouseEvent", { type: "mouseWheel", x: geometry.x, y: geometry.y, deltaX: 0, deltaY });
+        await js("new Promise(resolve => setTimeout(resolve, 350))");
+        return viewport();
+      };
+      await js("globalThis.composerTailReset('')");
+      await js("document.querySelector('.composer-input').focus()");
+      const lines = Array.from({length: 10}, (_, i) => "Line " + (i + 1) + " - sample text");
+      for (let i = 0; i < lines.length; i++) {
+        if (i > 0) await press("Enter", SHIFT);
+        await type(lines[i]);
+      }
+      const draft = await state();
+      const tail = await viewport();
+      expect(draft.value === lines.join("\\n") && draft.caret === draft.value.length,
+        "ten-line draft and caret retained", draft);
+      expect(tail.scrollHeight > tail.clientHeight && tail.scrollTop > 0,
+        "draft grows past the bounded editor and scrolls to the tail", tail);
+      expect(visible(tail), "typed caret must remain visible after seven lines", tail);
+      const earlier = await wheel(-100, tail);
+      expect(earlier.scrollTop < tail.scrollTop, "wheel must reach earlier lines in an overflowing draft", {tail, earlier});
+      const later = await wheel(100, earlier);
+      expect(later.scrollTop > earlier.scrollTop, "wheel must reach later lines in an overflowing draft", {earlier, later});
+      await wheel(-100, later);
+      await type("!");
+      const edited = await viewport();
+      expect(visible(edited) && (await state()).value === draft.value + "!",
+        "typing after manual scroll must reveal the unchanged caret", edited);
+      return {tail, earlier, later, edited};
+    };
+    if (process.argv.includes("--overflow-only")) {
+      const overflow = await checkOverflow();
+      const ok = failures.length === 0;
+      console.log("COMPOSER_TAIL_LINE " + JSON.stringify({ ok, failures, electron: process.versions.electron, chromium: process.versions.chrome, overflow }));
+      app.exit(ok ? 0 : 1);
+      return;
+    }
+
     await js("globalThis.composerTailReset('')");
     await js("document.querySelector('.composer-input').focus()");
     await type("1test");
@@ -245,12 +293,14 @@ app.whenReady().then(async () => {
     await type("x");
     await checkEnd("\\n\\nx", "type after consecutive breaks");
 
+    const overflow = await checkOverflow();
+
     if (failures.length > 0) {
-      console.error("COMPOSER_TAIL_LINE " + JSON.stringify({ ok: false, failures }));
+      console.error("COMPOSER_TAIL_LINE " + JSON.stringify({ ok: false, failures, overflow }));
       app.exit(1);
       return;
     }
-    console.log("COMPOSER_TAIL_LINE " + JSON.stringify({ ok: true, electron: process.versions.electron, chromium: process.versions.chrome, nativeCopy, clicks, last: typedOnEmptyLine }));
+    console.log("COMPOSER_TAIL_LINE " + JSON.stringify({ ok: true, electron: process.versions.electron, chromium: process.versions.chrome, nativeCopy, clicks, last: typedOnEmptyLine, overflow }));
     app.exit(0);
   } catch (error) {
     console.error("COMPOSER_TAIL_LINE " + JSON.stringify({ ok: false, error: String(error), stack: error && error.stack }));
@@ -263,6 +313,7 @@ app.whenReady().then(async () => {
   delete env.ELECTRON_RUN_AS_NODE;
   const args = [join(temp, "main.cjs")];
   if (process.argv.includes("--isolated-clipboard")) args.push("--isolated-clipboard");
+  if (process.argv.includes("--overflow-only")) args.push("--overflow-only");
   const child = spawn(electronBinary, args, {
     env,
     stdio: ["ignore", "pipe", "pipe"],
