@@ -4029,3 +4029,14 @@ PowerShell-launched fixture; activation must not restore the native outline.
   `apps/desktop/test/app-store-sidebar.test.mjs` and
   `apps/desktop/test/project-create-dialog.test.mjs`; full UI scenario remains
   Draft and is run only when explicitly requested in a capable environment.
+
+## E2E-CONTEXT-automatic-completion-notice-timing
+
+Open the context inspector with a measured Bash execution and a completed
+automatic background notice in the session transcript. The real renderer
+shows the measured tool duration and its share rather than unavailable.
+A real untimed BashOutput invocation remains unavailable; compact history
+previews carrying the automatic notice identity do not poison timing coverage.
+Run `node --test apps/desktop/test/context-usage-inspector-ring.test.mjs apps/desktop/test/session-timing.test.mjs`
+after building the shared package. The renderer probe runs in real Electron
+with synthetic messages and no provider requests.

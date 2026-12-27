@@ -183,8 +183,29 @@ window.ringProbe = async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
   check(!document.querySelector(".context-inspector-popover"), "Escape did not close popover");
 
-  flushSync(() => rootNode.unmount());
-  return { passed: true, darkColors, lightColors };
+  // #3237: exercise the real timing hook and inspector with a completed Bash
+  // call and a synthetic automatic continuation notice in the transcript.
+  const end = Date.parse("2026-12-01T00:00:10Z");
+  const at = (ms) => new Date(end - ms).toISOString();
+  const completion = {
+    role: "tool", id: "background-completion-job-1", toolCallId: "background-completion-job-1",
+    toolName: "BashOutput", status: "complete", toolStatus: "success", turnId: "next",
+    createdAt: at(4000), content: "", toolResult: { details: { automaticBackgroundCompletion: true, sourceTurnId: "source", job: { id: "job-1" } } },
+  };
+  flushSync(() => useAppStore.setState({
+    sessions: [{ id: "s1", title: "s1", createdAt: at(10000), updatedAt: at(0) }],
+    messages: [
+      { role: "assistant", id: "answer", content: "Fixture", createdAt: at(10000), status: "complete", providerWaitMs: 1000, modelStreamDurationMs: 2000 },
+      { role: "tool", id: "bash", toolCallId: "bash", toolName: "Bash", status: "complete", toolStatus: "success", content: "", createdAt: at(8000), toolDurationMs: 2000 },
+      completion,
+    ],
+  }));
+  document.querySelector(".context-inspector-trigger").click();
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  const toolTime = [...document.querySelectorAll(".context-inspector-summary-row")]
+    .find(row => row.querySelector("strong")?.textContent === "Tool call time")
+    ?.querySelector(".context-inspector-summary-values")?.textContent?.trim();
+  return { passed: true, darkColors, lightColors, toolTime };
 };
 `;
 
@@ -232,6 +253,9 @@ app.whenReady().then(async () => {
   try {
     await win.loadFile(path.join(__dirname, "index.html"));
     console.log("RING_PROBE " + JSON.stringify(await win.webContents.executeJavaScript("window.ringProbe()")));
+    if (process.env.PI_CONTEXT_TIMING_SCREENSHOT) {
+      require("node:fs").writeFileSync(process.env.PI_CONTEXT_TIMING_SCREENSHOT, (await win.webContents.capturePage()).toPNG());
+    }
     app.exit(0);
   } catch (error) { console.error(error?.stack ?? error); app.exit(1); }
 });`,
@@ -262,6 +286,7 @@ app.whenReady().then(async () => {
     assert.ok(line, output.slice(-6000));
     const payload = JSON.parse(line.slice("RING_PROBE ".length));
     assert.equal(payload.passed, true);
+    assert.equal(payload.toolTime, "2s · 20%", JSON.stringify(payload));
   } finally {
     await rm(temp, { recursive: true, force: true });
   }

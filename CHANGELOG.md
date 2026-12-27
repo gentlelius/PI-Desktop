@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep context inspector tool-call time available after automatic background
+  completion or subagent report notifications (#3237).
+
 - Each session can now run up to 64 subagents at once, up from 10.
 - Press Cmd+F (Ctrl+F on Windows and Linux) to find text in the current
   conversation. Use Enter or Shift+Enter to move between matching messages.

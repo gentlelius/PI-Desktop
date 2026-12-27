@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { backgroundBatchCompletionMessage, subagentBatchCompletionMessage } from "../electron/main/runtime/background-continuations.ts";
 import {
   apportionPercentages,
   calculateSessionTimingBreakdown,
@@ -335,4 +336,27 @@ test("earlier timing pages include request, response, and tool metadata", async 
     end: Date.parse("2026-10-01T00:00:03.000Z"),
   }]);
   assert.deepEqual(reads.map((read) => read.messageBefore), [2_000, 1_000]);
+});
+
+test("automatic completion notifications are not missing tool execution timings", async () => {
+  const now = Date.parse("2026-12-01T00:00:10Z");
+  const bash = { role: "tool", id: "bash", toolCallId: "bash", toolName: "Bash", createdAt: new Date(now - 8_000).toISOString(), toolDurationMs: 1_500 };
+  const read = { role: "tool", id: "read", toolCallId: "read", toolName: "BashOutput", createdAt: new Date(now - 5_000).toISOString(), toolDurationMs: 250 };
+  const automatic = backgroundBatchCompletionMessage(["job"], "continuation", [{ job: { id: "job" } }], "source", "source");
+  const report = subagentBatchCompletionMessage("continuation", [{ delegationId: "delegate", status: "completed", originTurnId: "source", report: "done" }]);
+  const calculate = (messages, earlierTotals) => calculateSessionTimingBreakdown({ elapsedMs: 10_000, now, messages, earlierTotals });
+  assert.equal(calculate([bash, read, automatic, report]).toolCallMs, 1_750);
+  // Compact history previews retain the completion marker but omit the payload.
+  const compact = { ...automatic, toolResult: { details: { automaticBackgroundCompletion: true, sourceTurnId: "source" } } };
+  const earlier = await loadEarlierSessionTiming(1, async () => ({ messages: [bash, compact], hasMoreBefore: false }));
+  assert.equal(calculate([read, report], earlier).toolCallMs, 1_750);
+  for (const unknown of [
+    { ...read, toolDurationMs: undefined },
+    { ...automatic, id: "ordinary", toolCallId: "ordinary" },
+    { ...automatic, toolResult: { details: { automaticBackgroundCompletion: false } } },
+    { ...automatic, toolCallId: "different" },
+    { ...automatic, status: "streaming", toolStatus: "running", createdAt: "invalid" },
+  ]) {
+    assert.equal(calculate([bash, unknown]).toolCallMs, undefined);
+  }
 });

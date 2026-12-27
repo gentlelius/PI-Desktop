@@ -1,8 +1,21 @@
-import { summarizeMessageUsage, summarizeUsageRows, type MessageUsage, type UiMessage } from "@pi-desktop/shared";
+import {
+  AUTOMATIC_BACKGROUND_COMPLETION_ID_PREFIX,
+  AUTOMATIC_BACKGROUND_COMPLETION_TOOL_NAME,
+  AUTOMATIC_SUBAGENT_COMPLETION_ID_PREFIX,
+  AUTOMATIC_SUBAGENT_COMPLETION_TOOL_NAME,
+  summarizeMessageUsage,
+  summarizeUsageRows,
+  type MessageUsage,
+  type UiMessage,
+} from "@pi-desktop/shared";
 
 export type SessionTimingMessage = Pick<
   UiMessage,
   | "role"
+  | "id"
+  | "toolName"
+  | "toolCallId"
+  | "toolResult"
   | "usage"
   | "responseDurationMs"
   | "providerWaitMs"
@@ -111,6 +124,34 @@ export function combineSessionTimingTotals(
   };
 }
 
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** A host completion notice represents delivery, not an executed tool call.
+ * Bounded history previews may retain only the identity marker, not the payload.
+ * Do not infer a zero duration for any ordinary untimed tool result.
+ */
+function isAutomaticCompletionNotice(message: SessionTimingMessage): boolean {
+  if (
+    message.status !== "complete" || message.toolStatus !== "success" ||
+    !message.id || message.id !== message.toolCallId ||
+    !record(message.toolResult) || !record(message.toolResult.details)
+  ) return false;
+  const details = message.toolResult.details;
+  return (
+    message.toolName === AUTOMATIC_BACKGROUND_COMPLETION_TOOL_NAME &&
+    message.id.startsWith(AUTOMATIC_BACKGROUND_COMPLETION_ID_PREFIX) &&
+    message.id.length > AUTOMATIC_BACKGROUND_COMPLETION_ID_PREFIX.length &&
+    details.automaticBackgroundCompletion === true
+  ) || (
+    message.toolName === AUTOMATIC_SUBAGENT_COMPLETION_TOOL_NAME &&
+    message.id.startsWith(AUTOMATIC_SUBAGENT_COMPLETION_ID_PREFIX) &&
+    message.id.length > AUTOMATIC_SUBAGENT_COMPLETION_ID_PREFIX.length &&
+    details.automaticSubagentCompletion === true
+  );
+}
+
 /** Sum persisted timing signals without double-counting nested delegate work. */
 export function sumSessionTiming(
   messages: readonly SessionTimingMessage[],
@@ -148,7 +189,7 @@ export function sumSessionTiming(
       continue;
     }
 
-    if (message.role !== "tool") continue;
+    if (message.role !== "tool" || isAutomaticCompletionNotice(message)) continue;
     totals.toolMessageCount += 1;
     const storedDurationMs = finiteDuration(message.toolDurationMs);
     const startedAt = Date.parse(message.createdAt);
